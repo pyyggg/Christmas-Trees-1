@@ -1,0 +1,14 @@
+PASS 默认主题加载 — classic
+PASS 切换到 chinese — chinese / 圣诞快乐
+PASS 切换到 cartoon — cartoon / Happy Christmas
+PASS 切换到 tech — tech / MERRY XMAS
+PASS 切换到 classic — classic / Merry Christmas
+PASS 快速连续切换无异常
+PASS 初始为暂停状态
+PASS 点击后进入播放状态 — player is-playing
+PASS 音量滑杆生效 — 0.8
+PASS 切换主题时保持播放
+PASS 再次点击暂停
+PASS 播放流程无控制台报错
+PASS 在线链接失败后回退内置旋律 — Jingle Bells · 内置
+PASS 回退过程无报错

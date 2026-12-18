@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04070f">
+<meta name="description" content="3D 圣诞树互动场景：多主题风格、闪烁彩灯、飘雪、泛光与许愿特效，内置圣诞音乐播放。">
+<title>Merry Christmas · 3D 圣诞树</title>
+
+<!-- ============================================================
+     可配置项：想换音乐只要改这里的 url
+     · url 留空 → 使用内置合成的《Jingle Bells》
+     · url 填在线音频地址（mp3/m4a/ogg 直链）→ 优先播放该链接
+     · 链接失效或被跨域拦截时会自动回落到内置旋律
+     ============================================================ -->
+<script>
+window.CHRISTMAS_CONFIG = Object.assign({
+  defaultTheme: 'classic',          // classic | chinese | cartoon | tech
+  music: {
+    autoplay: true,                 // 进页面即尝试播放；被浏览器拦截则等第一次交互
+    volume: 0.45,                   // 0 ~ 1
+    tracks: [
+      { title: 'Jingle Bells · 内置合成', url: '' }
+      // 例：
+      // { title: 'We Wish You a Merry Christmas', url: 'https://your-cdn.com/xmas.mp3' }
+    ]
+  }
+}, window.CHRISTMAS_CONFIG || {});
+</script>
+
+<style>
+  :root {
+    --ink: #f4e9d4;
+    --ink-dim: rgba(216, 228, 250, 0.62);
+    --accent: #ffc978;
+    --panel: rgba(9, 15, 28, 0.55);
+    --panel-line: rgba(255, 255, 255, 0.10);
+    --font-title: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "Noto Serif SC", serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "Noto Serif SC", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+
+  /* ---------- 每套主题的界面色 ---------- */
+  body[data-theme="classic"] {
+    --accent: #ffc978;
+    --ink: #fdf6e7;
+    --panel: rgba(9, 15, 28, 0.55);
+    --panel-line: rgba(255, 255, 255, 0.10);
+    --font-title: var(--serif);
+  }
+  body[data-theme="chinese"] {
+    --accent: #e8b64c;
+    --ink: #fff1d9;
+    --panel: rgba(40, 10, 12, 0.58);
+    --panel-line: rgba(232, 182, 76, 0.32);
+    --font-title: "Songti SC", "STSong", "Noto Serif SC", var(--serif);
+  }
+  body[data-theme="cartoon"] {
+    --accent: #ff7ab6;
+    --ink: #fffaf5;
+    --panel: rgba(46, 32, 68, 0.5);
+    --panel-line: rgba(255, 255, 255, 0.18);
+    --font-title: var(--sans);
+  }
+  body[data-theme="crystal"] {
+    --accent: #bfe9ff;
+    --ink: #f2fbff;
+    --panel: rgba(10, 26, 52, 0.5);
+    --panel-line: rgba(191, 233, 255, 0.3);
+    --font-title: var(--serif);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #04070f;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.5s ease;
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  #scene:active { cursor: grabbing; }
+
+  /* 电影感暗角 */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 78% 62% at 50% 40%, rgba(0, 0, 0, 0) 40%, rgba(2, 5, 12, 0.62) 100%),
+      linear-gradient(to bottom, rgba(2, 4, 10, 0.5) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 78%, rgba(2, 4, 10, 0.55) 100%);
+    z-index: 2;
+  }
+
+  .ui {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    padding: clamp(16px, 3vw, 40px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* 底部渐隐，保证文字压在树上也读得清 */
+  .ui::before {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 32%;
+    background: linear-gradient(to top, rgba(3, 6, 14, 0.72) 0%, rgba(3, 6, 14, 0.3) 45%, rgba(3, 6, 14, 0) 100%);
+    pointer-events: none;
+  }
+
+  /* ---------- 顶部：主题选择器 ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: auto;
+    position: relative;
+  }
+
+  .theme-picker {
+    pointer-events: auto;
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--panel-line);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    transition: background-color 0.55s ease, border-color 0.55s ease;
+  }
+
+  .theme-picker button {
+    pointer-events: auto;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(232, 240, 255, 0.66);
+    font-family: inherit;
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    padding: 8px 14px;
+    min-height: 32px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+    white-space: nowrap;
+  }
+
+  .theme-picker button .sw {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sw);
+    box-shadow: 0 0 9px var(--sw);
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .theme-picker button:hover { color: #fff; }
+
+  .theme-picker button[aria-pressed="true"] {
+    color: #080d16;
+    background: var(--accent);
+    box-shadow: 0 2px 20px -4px var(--accent);
+  }
+  .theme-picker button[aria-pressed="true"] .sw {
+    background: #080d16;
+    box-shadow: none;
+  }
+
+  /* ---------- 底部：文案 + 播放器 ---------- */
+  .hint {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: clamp(11px, 1vw, 12.5px);
+    letter-spacing: 0.16em;
+    color: var(--ink-dim);
+    opacity: 0;
+    transition: opacity 1.2s ease 1s;
+  }
+  body.is-ready .hint { opacity: 1; }
+
+  .hint .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px 3px var(--accent);
+    animation: pulseDot 2.6s ease-in-out infinite;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity: 0.35; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+
+  .hint .mob { display: none; }
+
+  .bottombar {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .wordmark {
+    min-width: 0;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 1.4s ease 0.25s, transform 1.4s cubic-bezier(.2, .8, .2, 1) 0.25s;
+  }
+  body.is-ready .wordmark { opacity: 1; transform: translateY(0); }
+
+  .wm-eyebrow {
+    font-size: clamp(9px, 0.85vw, 11px);
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+    color: rgba(160, 186, 226, 0.78);
+    margin-bottom: 10px;
+    transition: color 0.5s ease;
+  }
+
+  .wordmark h1 {
+    margin: 0;
+    font-family: var(--font-title);
+    font-weight: 400;
+    font-size: clamp(19px, 3vw, 42px);
+    line-height: 1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink);
+    text-shadow: 0 0 34px rgba(255, 196, 110, 0.3), 0 2px 24px rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wm-line {
+    width: 58px;
+    height: 1px;
+    margin-top: 14px;
+    background: linear-gradient(to right, var(--accent), rgba(255, 208, 140, 0));
+    transition: background 0.5s ease;
+  }
+
+  /* ---------- 音乐播放器 ---------- */
+  .player {
+    pointer-events: auto;
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--panel-line);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    transition: background-color 0.55s ease, border-color 0.55s ease;
+  }
+
+  /* 等待首次交互的提示气泡：绝对定位，不参与布局，避免按钮位移 */
+  .pl-hint {
+    position: absolute;
+    right: 4px;
+    bottom: calc(100% + 10px);
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--panel-line);
+    color: rgba(236, 244, 255, 0.9);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    pointer-events: none;
+  }
+  .player.is-armed .pl-hint {
+    opacity: 1;
+    transform: translateY(0);
+    animation: hintFloat 2.4s ease-in-out infinite;
+  }
+  @keyframes hintFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  .pl-btn {
+    appearance: none;
+    border: 0;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: #080d16;
+    cursor: pointer;
+    transition: background-color 0.4s ease, transform 0.2s ease, box-shadow 0.4s ease;
+    box-shadow: 0 0 18px -6px var(--accent);
+  }
+  .pl-btn:hover { transform: scale(1.06); }
+
+  /* 等待首次交互时，播放键轻微呼吸，提示"可以开始了" */
+  .player.is-armed .pl-btn {
+    animation: armPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes armPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 18px -6px var(--accent); }
+    50% { transform: scale(1.12); box-shadow: 0 0 26px 1px var(--accent); }
+  }
+  .pl-btn:active { transform: scale(0.95); }
+  .pl-btn svg { width: 15px; height: 15px; display: block; }
+  .pl-btn .ic-pause { display: none; }
+  .player.is-playing .pl-btn .ic-pause { display: block; }
+  .player.is-playing .pl-btn .ic-play { display: none; }
+
+  .pl-eq {
+    display: none;
+    align-items: flex-end;
+    gap: 2px;
+    height: 13px;
+    flex: none;
+  }
+  .player.is-playing .pl-eq { display: flex; }
+  .pl-eq span {
+    display: block;
+    width: 2px;
+    height: 4px;
+    border-radius: 1px;
+    background: var(--accent);
+    animation: eq 0.9s ease-in-out infinite;
+    transition: background-color 0.4s ease;
+  }
+  .pl-eq span:nth-child(1) { animation-delay: 0s; }
+  .pl-eq span:nth-child(2) { animation-delay: 0.18s; }
+  .pl-eq span:nth-child(3) { animation-delay: 0.36s; }
+  .pl-eq span:nth-child(4) { animation-delay: 0.12s; }
+
+  @keyframes eq {
+    0%, 100% { height: 4px; opacity: 0.55; }
+    50% { height: 13px; opacity: 1; }
+  }
+
+  .pl-meta {
+    max-width: 132px;
+    overflow: hidden;
+    cursor: default;
+  }
+
+  .pl-title {
+    display: block;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: rgba(232, 240, 255, 0.82);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.4s ease;
+  }
+
+  .pl-vol {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    color: rgba(232, 240, 255, 0.55);
+  }
+  .pl-spk { width: 14px; height: 14px; flex: none; }
+
+  .pl-vol input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 62px;
+    height: 14px;
+    background: transparent;
+    outline: none;
+    cursor: pointer;
+    margin: 0;
+  }
+  .pl-vol input[type="range"]::-webkit-slider-runnable-track {
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.24);
+  }
+  .pl-vol input[type="range"]::-moz-range-track {
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.24);
+  }
+  .pl-vol input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+  .pl-vol input[type="range"]::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  /* ---------- 加载层 ---------- */
+  #loader {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: radial-gradient(ellipse at 50% 45%, #0a1730 0%, #04070f 70%);
+    transition: opacity 0.85s ease;
+  }
+  #loader.is-hidden { opacity: 0; pointer-events: none; }
+
+  .ld-star {
+    font-size: 26px;
+    color: #ffd692;
+    text-shadow: 0 0 26px rgba(255, 190, 90, 0.9);
+    animation: ldSpin 4s linear infinite;
+  }
+  @keyframes ldSpin {
+    0% { transform: rotate(0deg) scale(1); opacity: 0.7; }
+    50% { transform: rotate(180deg) scale(1.18); opacity: 1; }
+    100% { transform: rotate(360deg) scale(1); opacity: 0.7; }
+  }
+
+  .ld-text {
+    font-size: 11px;
+    letter-spacing: 0.34em;
+    color: rgba(190, 210, 240, 0.7);
+  }
+
+  .no-webgl-tip { display: none; }
+  body.no-webgl .no-webgl-tip {
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.9;
+    letter-spacing: 0.08em;
+    color: #cfd9ea;
+    background: #04070f;
+  }
+  body.no-webgl #loader { display: none; }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  body[data-theme="crystal"] .wordmark h1 { letter-spacing: 0.16em; }
+
+  @media (max-width: 900px) {
+    .ui { padding: 14px 14px 18px; gap: 10px; }
+    .topbar { flex-direction: column; align-items: center; gap: 9px; }
+    .theme-picker { order: 1; }
+    .hint { order: 2; justify-content: center; text-align: center; }
+    .theme-picker { gap: 2px; padding: 4px; }
+    .theme-picker button { font-size: 11px; padding: 8px 9px; min-height: 36px; gap: 4px; letter-spacing: 0.02em; }
+    .hint .desk { display: none; }
+    .hint .mob { display: inline; }
+    .wm-line { margin-top: 10px; width: 42px; }
+    .hint { font-size: 10.5px; letter-spacing: 0.1em; }
+    .pl-vol input[type="range"] { width: 48px; height: 20px; }
+  }
+
+  @media (max-width: 430px) {
+    /* 窄屏收紧标题，避免被省略号截断 */
+    body[data-theme] .wordmark h1 { font-size: 16px; letter-spacing: 0.07em; }
+    .pl-meta { display: none; }
+    .player { gap: 6px; padding: 5px 9px 5px 5px; }
+    .pl-btn { width: 30px; height: 30px; }
+    .bottombar { gap: 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hint .dot, .ld-star, .pl-eq span { animation: none; }
+    .wordmark, .hint { transition-duration: 0.01s; }
+  }
+</style>
+</head>
+<body data-theme="classic">
+  <canvas id="scene"></canvas>
+  <div class="vignette"></div>
+
+  <div class="ui">
+    <div class="topbar">
+      <div class="hint">
+        <span class="dot"></span>
+        <span class="desk">拖拽旋转 · 滚轮缩放 · 点击许愿 · 切换右上主题</span>
+        <span class="mob">拖动旋转 · 双指缩放 · 轻点许愿</span>
+      </div>
+
+      <div class="theme-picker" id="themePicker" role="group" aria-label="主题风格">
+        <button type="button" data-theme="classic" aria-pressed="true"><i class="sw" style="--sw:#ffc978"></i>经典</button>
+        <button type="button" data-theme="chinese" aria-pressed="false"><i class="sw" style="--sw:#e8b64c"></i>中国风</button>
+        <button type="button" data-theme="cartoon" aria-pressed="false"><i class="sw" style="--sw:#ff7ab6"></i>动画风</button>
+        <button type="button" data-theme="crystal" aria-pressed="false"><i class="sw" style="--sw:#bfe9ff"></i>水晶</button>
+      </div>
+    </div>
+
+    <div class="bottombar">
+      <div class="wordmark">
+        <div class="wm-eyebrow" id="wmEyebrow">December · 25</div>
+        <h1 id="wmTitle">Merry Christmas</h1>
+        <div class="wm-line"></div>
+      </div>
+
+      <div class="player" id="player">
+        <span class="pl-hint" id="plHint">轻触页面即可播放</span>
+        <button class="pl-btn" id="plBtn" type="button" aria-label="播放音乐">
+          <svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor"/></svg>
+          <svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg>
+        </button>
+        <div class="pl-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div class="pl-meta"><span class="pl-title" id="plTitle">Jingle Bells</span></div>
+        <div class="pl-vol">
+          <svg class="pl-spk" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.2v5.6h3.4L12 18.6V5.4L7.4 9.2H4z" fill="currentColor"/>
+            <path d="M15.6 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6.2a8 8 0 0 1 0 11.6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          </svg>
+          <input id="vol" type="range" min="0" max="100" step="1" value="45" aria-label="音量">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="loader">
+    <div class="ld-star">✦</div>
+    <div class="ld-text">正在点亮圣诞树</div>
+  </div>
+
+  <div class="no-webgl-tip">当前浏览器未启用 WebGL，无法渲染 3D 场景。<br>请使用最新版 Chrome / Edge / Safari 打开。</div>
+
+<script type="module">
+/* __BUNDLE__ */
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+PASS 默认主题加载 — classic
+PASS 切换到 chinese — chinese / 圣诞快乐
+PASS 切换到 cartoon — cartoon / Happy Christmas
+PASS 切换到 crystal — crystal / Crystal Christmas
+PASS 切换到 classic — classic / Merry Christmas
+PASS 快速连续切换无异常
+PASS 初始为暂停状态
+PASS 点击后进入播放状态 — player is-playing
+PASS 音量滑杆生效 — 0.8
+PASS 切换主题时保持播放
+PASS 再次点击暂停
+PASS 播放流程无控制台报错
+PASS 进页面即尝试自动播放 — playing=false armed=true
+PASS 首次交互即自动起播（无需点播放键） — playing=true armed=false
+PASS 手动暂停后不会被手势逻辑重新起播
+PASS 自动播放流程无报错
+PASS 在线链接失败后回退内置旋律 — Jingle Bells · 内置
+PASS 回退过程无报错
+PASS 无横向溢出 — 390 / 390
+PASS 四枚主题胶囊全部在视口内 — classic:78-129 chinese:131-194 cartoon:196-259 crystal:261-312
+PASS 胶囊触控高度 ≥ 34px — 36,36,36,36
+PASS 播放器完整在视口内 — {"x":256,"r":376,"y":784,"b":826,"w":120,"h":42}
+PASS 播放器与标题不重叠 — player.x=256 wordmark.right=186
+PASS 触摸切换主题
+PASS 可切换到暂停态
+PASS 触摸播放
+PASS 触摸拖动音量条生效 — 0.25
+PASS 触摸暂停
+PASS 移动端无控制台报错
